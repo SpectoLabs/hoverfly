@@ -26,14 +26,23 @@ func (matcher *BeSentMatcher) Match(actual any) (success bool, err error) {
 		return false, fmt.Errorf("BeSent matcher cannot be passed a receive-only channel.  Got:\n%s", format.Object(actual, 1))
 	}
 
-	argType := reflect.TypeOf(matcher.Arg)
-	assignable := argType.AssignableTo(channelType.Elem())
+	elemType := channelType.Elem()
+	var argValue reflect.Value
+	var assignable bool
+	if matcher.Arg == nil {
+		switch elemType.Kind() {
+		case reflect.Chan, reflect.Func, reflect.Interface, reflect.Map, reflect.Pointer, reflect.Slice, reflect.UnsafePointer:
+			assignable = true
+			argValue = reflect.Zero(elemType)
+		}
+	} else {
+		assignable = reflect.TypeOf(matcher.Arg).AssignableTo(elemType)
+		argValue = reflect.ValueOf(matcher.Arg)
+	}
 
 	if !assignable {
 		return false, fmt.Errorf("Cannot pass:\n%s to the channel:\n%s\nThe types don't match.", format.Object(matcher.Arg, 1), format.Object(actual, 1))
 	}
-
-	argValue := reflect.ValueOf(matcher.Arg)
 
 	defer func() {
 		if e := recover(); e != nil {

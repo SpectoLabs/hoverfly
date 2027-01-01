@@ -47,14 +47,25 @@ func (matcher *MatchErrorMatcher) Match(actual any) (success bool, err error) {
 	}
 
 	v := reflect.ValueOf(expected)
-	t := v.Type()
+	t := reflect.TypeOf(expected)
 	errorInterface := reflect.TypeOf((*error)(nil)).Elem()
-	if t.Kind() == reflect.Func && t.NumIn() == 1 && t.In(0).Implements(errorInterface) && t.NumOut() == 1 && t.Out(0).Kind() == reflect.Bool {
+	if t != nil && t.Kind() == reflect.Func && t.NumIn() == 1 && t.In(0).Implements(errorInterface) && t.NumOut() == 1 && t.Out(0).Kind() == reflect.Bool {
+		if v.IsNil() {
+			return false, fmt.Errorf("MatchError was passed a nil function")
+		}
 		if len(matcher.FuncErrDescription) == 0 {
 			return false, fmt.Errorf("MatchError requires an additional description when passed a function")
 		}
 		matcher.isFunc = true
-		return v.Call([]reflect.Value{reflect.ValueOf(actualErr)})[0].Bool(), nil
+		// The function may take a concrete error type, or an interface
+		// extending error, rather than error itself. Extract the first
+		// error in the chain of that type, as errors.As does; if there
+		// is none, the function cannot match.
+		target := reflect.New(t.In(0))
+		if !errors.As(actualErr, target.Interface()) {
+			return false, nil
+		}
+		return v.Call([]reflect.Value{target.Elem()})[0].Bool(), nil
 	}
 
 	var subMatcher omegaMatcher

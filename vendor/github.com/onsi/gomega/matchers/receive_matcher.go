@@ -42,7 +42,11 @@ func (matcher *ReceiveMatcher) Match(actual any) (success bool, err error) {
 	if len(args) > 0 {
 		arg := args[0]
 		_, isSubMatcher := arg.(omegaMatcher)
-		if !isSubMatcher && reflect.ValueOf(arg).Kind() == reflect.Ptr {
+		argVal := reflect.ValueOf(arg)
+		if !isSubMatcher && argVal.Kind() == reflect.Ptr {
+			if argVal.IsNil() {
+				return false, fmt.Errorf("Cannot assign a value from the channel:\n%s\nTo:\n%s\nYou need to pass a non-nil pointer!", format.Object(actual, 1), format.Object(arg, 1))
+			}
 			// Consume optional POINTER arg first, if it ain't no matcher ;)
 			resultReference = arg
 			args = args[1:]
@@ -101,7 +105,7 @@ func (matcher *ReceiveMatcher) Match(actual any) (success bool, err error) {
 				outValue.Elem().Set(value)
 				return true, nil
 			}
-			if value.Type().Kind() == reflect.Interface && value.Elem().Type().AssignableTo(outValue.Elem().Type()) {
+			if value.Type().Kind() == reflect.Interface && !value.IsNil() && value.Elem().Type().AssignableTo(outValue.Elem().Type()) {
 				outValue.Elem().Set(value.Elem())
 				return true, nil
 			} else {
