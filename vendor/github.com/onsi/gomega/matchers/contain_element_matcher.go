@@ -29,13 +29,13 @@ func (matcher *ContainElementMatcher) Match(actual any) (success bool, err error
 	case numResultArgs == 1:
 		// Check the optional result arg to point to a single value/array/slice/map
 		// of a type compatible with the actual value.
-		if reflect.ValueOf(matcher.Result[0]).Kind() != reflect.Ptr {
+		resultRef := reflect.ValueOf(matcher.Result[0])
+		if resultRef.Kind() != reflect.Ptr || resultRef.IsNil() {
 			return false, fmt.Errorf("ContainElement matcher expects a non-nil pointer to store its findings at.  Got\n%s",
 				format.Object(matcher.Result[0], 1))
 		}
 		actualT = reflect.TypeOf(actual)
-		resultReference := matcher.Result[0]
-		result = reflect.ValueOf(resultReference).Elem() // what ResultReference points to, to stash away our findings
+		result = resultRef.Elem() // what ResultReference points to, to stash away our findings
 		switch result.Kind() {
 		case reflect.Array: // result arrays are not supported, as they cannot be dynamically sized.
 			if miter.IsIter(actual) {

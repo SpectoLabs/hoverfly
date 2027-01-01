@@ -31,12 +31,12 @@ func (matcher *HaveHTTPHeaderWithValueMatcher) Match(actual any) (success bool, 
 func (matcher *HaveHTTPHeaderWithValueMatcher) FailureMessage(actual any) string {
 	headerValue, err := matcher.extractHeader(actual)
 	if err != nil {
-		panic(err) // protected by Match()
+		return err.Error()
 	}
 
 	headerMatcher, err := matcher.getSubMatcher()
 	if err != nil {
-		panic(err) // protected by Match()
+		return err.Error()
 	}
 
 	diff := format.IndentString(headerMatcher.FailureMessage(headerValue), 1)
@@ -46,12 +46,12 @@ func (matcher *HaveHTTPHeaderWithValueMatcher) FailureMessage(actual any) string
 func (matcher *HaveHTTPHeaderWithValueMatcher) NegatedFailureMessage(actual any) (message string) {
 	headerValue, err := matcher.extractHeader(actual)
 	if err != nil {
-		panic(err) // protected by Match()
+		return err.Error()
 	}
 
 	headerMatcher, err := matcher.getSubMatcher()
 	if err != nil {
-		panic(err) // protected by Match()
+		return err.Error()
 	}
 
 	diff := format.IndentString(headerMatcher.NegatedFailureMessage(headerValue), 1)
@@ -70,12 +70,18 @@ func (matcher *HaveHTTPHeaderWithValueMatcher) getSubMatcher() (types.GomegaMatc
 }
 
 func (matcher *HaveHTTPHeaderWithValueMatcher) extractHeader(actual any) (string, error) {
+	var resp *http.Response
 	switch r := actual.(type) {
 	case *http.Response:
-		return r.Header.Get(matcher.Header), nil
+		resp = r
 	case *httptest.ResponseRecorder:
-		return r.Result().Header.Get(matcher.Header), nil
-	default:
+		if r != nil {
+			resp = r.Result()
+		}
+	}
+	if resp == nil {
 		return "", fmt.Errorf("HaveHTTPHeaderWithValue matcher expects *http.Response or *httptest.ResponseRecorder. Got:\n%s", format.Object(actual, 1))
 	}
+
+	return resp.Header.Get(matcher.Header), nil
 }
